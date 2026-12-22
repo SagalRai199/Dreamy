@@ -437,43 +437,45 @@ function App() {
                             Cancel hug
                         </button>
                     )}
-                    <div className="cutscene" role="dialog" aria-label="Cutscene">
-                        <div className="cutscene-card">
-                            <span>☁️ A tiny dream begins...</span>
-                            <h1>
-                                {cutscene === "opening"
-                                    ? "A Little Hello"
-                                    : cutscene === "first-cat"
-                                      ? "A First Friend"
-                                      : cutscene === "ending"
-                                        ? "Our Little Somewhere"
-                                        : cutscene === "hand-hold"
-                                          ? "Hand in Hand"
-                                          : cutscene === "hug"
-                                            ? "A Warm Hug"
-                                            : "A Sweet Memory"}
-                            </h1>
-                            <p>
-                                {cutscene === "opening"
-                                    ? "Clouds drift apart above Kitty Meadow. Sagal waves as you open your eyes."
-                                    : cutscene === "first-cat"
-                                      ? "The little cat trusts you. Sagal celebrates every tiny heartbeat."
-                                      : cutscene === "hand-hold"
-                                        ? "Sagal offers his hand, and the flower path feels brighter together."
-                                        : cutscene === "hug"
-                                          ? "Sagal floats close, opens her arms, and holds you in the sweetest little hug."
-                                          : "The world glows softly around you and Sagal."}
-                            </p>
-                            <button
-                                onClick={() => {
-                                    if (cutscene === "hug") g.current.companion = null;
-                                    setCutscene(null);
-                                }}
-                            >
-                                {cutscene === "hug" ? "Cancel hug" : "Skip"}
-                            </button>
+                    {cutscene && cutscene !== "hug" && (
+                        <div className="cutscene" role="dialog" aria-label="Cutscene">
+                            <div className="cutscene-card">
+                                <span>☁️ A tiny dream begins...</span>
+                                <h1>
+                                    {cutscene === "opening"
+                                        ? "A Little Hello"
+                                        : cutscene === "first-cat"
+                                          ? "A First Friend"
+                                          : cutscene === "ending"
+                                            ? "Our Little Somewhere"
+                                            : cutscene === "hand-hold"
+                                              ? "Hand in Hand"
+                                              : cutscene === "hug"
+                                                ? "A Warm Hug"
+                                                : "A Sweet Memory"}
+                                </h1>
+                                <p>
+                                    {cutscene === "opening"
+                                        ? "Clouds drift apart above Kitty Meadow. Sagal waves as you open your eyes."
+                                        : cutscene === "first-cat"
+                                          ? "The little cat trusts you. Sagal celebrates every tiny heartbeat."
+                                          : cutscene === "hand-hold"
+                                            ? "Sagal offers his hand, and the flower path feels brighter together."
+                                            : cutscene === "hug"
+                                              ? "Sagal floats close, opens her arms, and holds you in the sweetest little hug."
+                                              : "The world glows softly around you and Sagal."}
+                                </p>
+                                <button
+                                    onClick={() => {
+                                        if (cutscene === "hug") g.current.companion = null;
+                                        setCutscene(null);
+                                    }}
+                                >
+                                    {cutscene === "hug" ? "Cancel hug" : "Skip"}
+                                </button>
+                            </div>
                         </div>
-                    </div>
+                    )}
                 </>
             )}
             {panel && (
