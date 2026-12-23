@@ -3,7 +3,7 @@ import { MessageCircle, PenLine, Settings, Volume2, VolumeX } from "lucide-react
 import { Suspense, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import * as THREE from "three";
-import Person from "./Person";
+import { Companion } from "./Person";
 import World from "./World";
 import { sfx } from "./audio";
 import { CATS, HELLO, LINES, PHONE } from "./config";
@@ -128,6 +128,7 @@ function App() {
         if (n.id === "star") add("stars", "fallen-star");
         add("things", n.id);
         prog(n.id, n.id);
+        if (["bench", "pond", "door"].includes(n.id)) prog("thing", n.id);
         say(n.say);
         if (n.id === "bench" || n.id === "pond") g.current.sit = true;
     };
@@ -310,7 +311,10 @@ function App() {
                         {...{ g, input, save, line, heart, refs, cutscene }}
                         dismiss={() => setLine("")}
                         onPick={pick}
-                        onPlace={p => add("places", p)}
+                        onPlace={p => {
+                            add("places", p);
+                            prog("place", p);
+                        }}
                         onSagal={() => setPanel("sagal")}
                         onNear={n => {
                             if (n?.id !== nearRef.current?.id) {
@@ -634,7 +638,7 @@ function SagalAvatar() {
                 <directionalLight position={[3, 5, 4]} intensity={2.2} castShadow />
                 <directionalLight position={[-4, 2, 2]} intensity={0.8} />
                 <group position={[0, -0.94, 0]} rotation={[0, Math.PI + 0.08, 0]} scale={0.72}>
-                    <Person hair="#2a1d1b" shirt="#9eb88c" pants="#55515a" scarf="#8a6f45" girl cinematic />
+                    <Companion cinematic />
                 </group>
             </Canvas>
         </div>

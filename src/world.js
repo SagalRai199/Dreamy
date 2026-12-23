@@ -36,6 +36,7 @@ export const CHAPTERS = [
     { id: "forest", name: "The Whispering Forest", reward: "Secret Forest & new emote" },
     { id: "stars", name: "The Star Collector", reward: "Sky Island & special animation" },
     { id: "somewhere", name: "Our Little Somewhere", reward: "Free exploration & cosmetics" },
+    { id: "memories", name: "Keepsakes of Us", reward: "A heartfelt world finale" },
 ];
 export const QUESTS = [
     {
@@ -104,5 +105,41 @@ export const QUESTS = [
         kind: "letter",
         n: 1,
         reward: "Ending cutscene",
+    },
+    {
+        chapter: 4,
+        npc: 1,
+        title: "Postcards from everywhere",
+        ask: "Let's make a trail of memories. Visit 5 different places around our little world!",
+        kind: "place",
+        n: 5,
+        reward: "Explorer's ribbon",
+    },
+    {
+        chapter: 2,
+        npc: 0,
+        title: "Little comforts",
+        ask: "Sit by the pond, rest on the bench, and knock at the cottage door. This place has little comforts for us.",
+        kind: "thing",
+        n: 3,
+        reward: "Cozy Campfire emote",
+    },
+    {
+        chapter: 5,
+        npc: 3,
+        title: "Meet every little heart",
+        ask: "One last cat mission: meet all five kitties and give each one a little love.",
+        kind: "cat",
+        n: 5,
+        reward: "Forever friends badge",
+    },
+    {
+        chapter: 5,
+        npc: 1,
+        title: "A whole garden for us",
+        ask: "For our final promise, pick every flower and turn the garden into a celebration.",
+        kind: "flower",
+        n: 14,
+        reward: "True ending & Garden glow",
     },
 ];

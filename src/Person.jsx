@@ -1,5 +1,5 @@
 import { useFrame } from "@react-three/fiber";
-import { forwardRef, useRef } from "react";
+import { forwardRef, useMemo, useRef } from "react";
 import * as THREE from "three";
 const grad = new THREE.DataTexture(new Uint8Array([150, 150, 150, 255, 215, 215, 215, 255, 255, 255, 255, 255]), 3, 1);
 grad.needsUpdate = true;
@@ -100,173 +100,563 @@ export const Shadow = ({ r = 0.6 }) => (
     </mesh>
 );
 
-export default function Person({ hair, shirt, pants, scarf, girl, state, wave, cinematic = false }) {
+// Redesigned character art: smooth organic forms, detailed hair, expressive faces, and animated accessories.
+function HairLock({ points, radius = 0.055, color }) {
+    const geometry = useMemo(() => {
+        const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+        return new THREE.TubeGeometry(curve, 20, radius, 8, false);
+    }, [points, radius]);
+    return (
+        <mesh geometry={geometry} castShadow>
+            <meshStandardMaterial color={color} roughness={0.48} metalness={0.04} />
+        </mesh>
+    );
+}
+
+function SoftEye({ refName, position, iris = "#7e5e78", eyeScale = 1 }) {
+    return (
+        <group ref={refName} position={position} scale={eyeScale}>
+            <mesh scale={[0.145, 0.19, 0.065]} castShadow>
+                <sphereGeometry args={[1, 24, 16]} />
+                <meshPhysicalMaterial color="#fffaf7" roughness={0.18} clearcoat={0.5} />
+            </mesh>
+            <mesh position={[0, -0.012, 0.058]} scale={[0.095, 0.125, 0.038]}>
+                <sphereGeometry args={[1, 20, 14]} />
+                <meshPhysicalMaterial color={iris} roughness={0.24} clearcoat={0.8} />
+            </mesh>
+            <mesh position={[0, -0.01, 0.091]} scale={[0.048, 0.075, 0.018]}>
+                <sphereGeometry args={[1, 16, 12]} />
+                <meshStandardMaterial color="#251827" roughness={0.12} />
+            </mesh>
+            <mesh position={[-0.038, 0.064, 0.102]} scale={0.027}>
+                <sphereGeometry args={[1, 12, 8]} />
+                <meshBasicMaterial color="#ffffff" />
+            </mesh>
+            <mesh position={[0.034, -0.055, 0.096]} scale={0.012}>
+                <sphereGeometry args={[1, 10, 8]} />
+                <meshBasicMaterial color="#ffd5df" />
+            </mesh>
+        </group>
+    );
+}
+
+function ChibiEye({ refName, position, iris = "#7a5038" }) {
+    return (
+        <group ref={refName} position={position}>
+            <mesh scale={[0.22, 0.245, 0.065]}>
+                <sphereGeometry args={[1, 28, 18]} />
+                <meshPhysicalMaterial color="#fffaf7" roughness={0.16} clearcoat={0.72} />
+            </mesh>
+            <mesh position={[0, -0.018, 0.058]} scale={[0.148, 0.17, 0.04]}>
+                <sphereGeometry args={[1, 24, 16]} />
+                <meshPhysicalMaterial color={iris} roughness={0.2} clearcoat={0.9} />
+            </mesh>
+            <mesh position={[0, -0.018, 0.094]} scale={[0.076, 0.102, 0.018]}>
+                <sphereGeometry args={[1, 18, 12]} />
+                <meshStandardMaterial color="#2d1d1c" roughness={0.12} />
+            </mesh>
+            <mesh position={[-0.062, 0.078, 0.107]} scale={[0.045, 0.052, 0.014]}>
+                <sphereGeometry args={[1, 14, 10]} />
+                <meshBasicMaterial color="#ffffff" />
+            </mesh>
+            <mesh position={[0.058, -0.082, 0.097]} scale={[0.02, 0.024, 0.009]}>
+                <sphereGeometry args={[1, 12, 8]} />
+                <meshBasicMaterial color="#ffe9cc" />
+            </mesh>
+        </group>
+    );
+}
+
+export default function Person({
+    hair = "#5a3a32",
+    shirt = "#ff8fb4",
+    pants = "#ffd6bd",
+    scarf,
+    girl = true,
+    state,
+    wave,
+    cinematic = false,
+}) {
+    const root = useRef(),
+        head = useRef(),
+        body = useRef(),
+        leftEye = useRef(),
+        rightEye = useRef();
     const legs = [useRef(), useRef()],
         arms = [useRef(), useRef()],
-        forearms = [useRef(), useRef()],
-        cheeks = [useRef(), useRef()],
+        forearms = [useRef(), useRef()];
+
+    useFrame(({ clock }) => {
+        const t = clock.elapsedTime;
+        const s = state?.current;
+        const speed = s?.speed || 0;
+        const running = speed > 5;
+        const stride = speed ? Math.sin(t * (running ? 13 : 8)) * (running ? 0.82 : 0.46) : 0;
+        const acting = s && performance.now() < s.act;
+        const happy = wave && (t % 10 < 2 || (s && performance.now() < s.happy));
+
+        legs.forEach((leg, i) => {
+            if (!leg.current) return;
+            leg.current.rotation.x = s?.sit
+                ? -1.42
+                : i
+                  ? THREE.MathUtils.lerp(leg.current.rotation.x, stride, 0.16)
+                  : THREE.MathUtils.lerp(leg.current.rotation.x, -stride, 0.16);
+        });
+        arms.forEach((arm, i) => {
+            if (!arm.current) return;
+            const idle = Math.sin(t * 1.15 + i * 1.7) * 0.025;
+            arm.current.rotation.x = acting ? -1.08 : i ? -stride * 0.72 : stride * 0.72 + idle;
+            arm.current.rotation.z = (i ? 1 : -1) * (0.13 + (happy && i ? 1.55 + Math.sin(t * 9) * 0.28 : 0));
+            arm.current.rotation.y = Math.sin(t * 0.7 + i) * 0.055;
+            if (forearms[i].current)
+                forearms[i].current.rotation.x = THREE.MathUtils.lerp(
+                    forearms[i].current.rotation.x,
+                    acting ? -0.42 : 0,
+                    0.14,
+                );
+        });
+        if (body.current) {
+            body.current.position.y = Math.sin(t * 2.2) * 0.018 + (cinematic ? Math.sin(t * 1.35) * 0.012 : 0);
+            body.current.rotation.z = Math.sin(t * 0.72) * 0.012;
+        }
+        if (head.current) {
+            head.current.rotation.y = Math.sin(t * 0.31) * 0.09;
+            head.current.rotation.x = Math.sin(t * 0.43) * 0.022;
+            head.current.rotation.z = Math.sin(t * 0.24) * 0.018;
+        }
+        const blinkCycle = t % 4.8;
+        const blink = blinkCycle > 4.58 && blinkCycle < 4.72 ? 0.08 : 1;
+        [leftEye, rightEye].forEach(ref => {
+            if (ref.current) ref.current.scale.y = THREE.MathUtils.lerp(ref.current.scale.y, blink, 0.32);
+        });
+    });
+
+    const skin = "#f7cfb8";
+    const hairDark = hair;
+
+    return (
+        <group ref={root}>
+            <group ref={body}>
+                {[-0.19, 0.19].map((x, i) => (
+                    <group key={x} ref={legs[i]} position={[x, 0.62, 0]}>
+                        <mesh castShadow scale={[0.145, 0.34, 0.15]} position={[0, -0.16, 0]}>
+                            <capsuleGeometry args={[1, 1, 7, 12]} />
+                            <meshStandardMaterial color={pants} roughness={0.65} />
+                        </mesh>
+                        <mesh castShadow scale={[0.16, 0.11, 0.25]} position={[0, -0.5, 0.115]}>
+                            <sphereGeometry args={[1, 18, 12]} />
+                            <meshPhysicalMaterial color="#fffaf4" roughness={0.32} clearcoat={0.15} />
+                        </mesh>
+                        <mesh castShadow scale={[0.18, 0.072, 0.27]} position={[0, -0.48, 0.15]}>
+                            <sphereGeometry args={[1, 18, 12]} />
+                            <meshStandardMaterial color={shirt} roughness={0.48} />
+                        </mesh>
+                        <mesh scale={[0.145, 0.025, 0.22]} position={[0, -0.555, 0.13]}>
+                            <sphereGeometry args={[1, 16, 10]} />
+                            <meshStandardMaterial color="#f2d9b7" roughness={0.5} />
+                        </mesh>
+                    </group>
+                ))}
+
+                <mesh castShadow scale={[0.43, 0.56, 0.31]} position={[0, 1.03, 0]}>
+                    <sphereGeometry args={[1, 28, 18]} />
+                    <meshPhysicalMaterial color={shirt} roughness={0.58} clearcoat={0.08} />
+                </mesh>
+                {girl && (
+                    <mesh castShadow position={[0, 0.67, 0]} scale={[0.47, 0.44, 0.37]}>
+                        <sphereGeometry args={[1, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.74]} />
+                        <meshPhysicalMaterial
+                            color={THREE.Color ? shirt : shirt}
+                            roughness={0.62}
+                            side={THREE.DoubleSide}
+                        />
+                    </mesh>
+                )}
+                <mesh castShadow scale={[0.34, 0.055, 0.25]} position={[0, 1.48, 0.01]}>
+                    <torusGeometry args={[1, 0.12, 10, 32]} />
+                    <meshStandardMaterial color="#fff4df" roughness={0.55} />
+                </mesh>
+
+                {[-0.38, 0.38].map((x, i) => (
+                    <group key={x} ref={arms[i]} position={[x, 1.32, 0]}>
+                        <mesh castShadow scale={[0.13, 0.24, 0.13]} position={[0, -0.17, 0]}>
+                            <capsuleGeometry args={[1, 1, 7, 12]} />
+                            <meshStandardMaterial color={shirt} roughness={0.62} />
+                        </mesh>
+                        <mesh castShadow scale={[0.095, 0.22, 0.095]} position={[0, -0.42, 0]}>
+                            <capsuleGeometry args={[1, 1, 7, 12]} />
+                            <meshStandardMaterial color={skin} roughness={0.68} />
+                        </mesh>
+                        <group ref={forearms[i]} position={[0, -0.58, 0]}>
+                            <mesh castShadow scale={[0.115, 0.105, 0.115]}>
+                                <sphereGeometry args={[1, 20, 14]} />
+                                <meshStandardMaterial color={skin} roughness={0.68} />
+                            </mesh>
+                            {[-0.055, -0.018, 0.018, 0.055].map((fx, fi) => (
+                                <mesh
+                                    key={fi}
+                                    castShadow
+                                    position={[fx, -0.09, 0.045]}
+                                    scale={[0.018, 0.065 - fi * 0.008, 0.018]}
+                                >
+                                    <capsuleGeometry args={[1, 1, 5, 8]} />
+                                    <meshStandardMaterial color={skin} roughness={0.7} />
+                                </mesh>
+                            ))}
+                        </group>
+                    </group>
+                ))}
+
+                {scarf && (
+                    <group>
+                        <mesh scale={[0.34, 0.075, 0.29]} position={[0, 1.43, 0]}>
+                            <torusGeometry args={[1, 0.13, 10, 28]} />
+                            <meshStandardMaterial color={scarf} roughness={0.68} />
+                        </mesh>
+                        <mesh
+                            castShadow
+                            scale={[0.07, 0.36, 0.025]}
+                            position={[0.1, 1.12, 0.32]}
+                            rotation={[0.05, 0, -0.16]}
+                        >
+                            <capsuleGeometry args={[1, 1, 7, 10]} />
+                            <meshStandardMaterial color={scarf} roughness={0.68} />
+                        </mesh>
+                    </group>
+                )}
+
+                <group ref={head} position={[0, 1.92, 0]} scale={[0.94, 0.97, 0.94]}>
+                    <mesh castShadow scale={[0.48, 0.54, 0.43]}>
+                        <sphereGeometry args={[1, 32, 24]} />
+                        <meshPhysicalMaterial color={skin} roughness={0.48} clearcoat={0.12} />
+                    </mesh>
+                    <mesh castShadow scale={[0.53, 0.55, 0.48]} position={[0, 0.16, -0.08]}>
+                        <sphereGeometry args={[1, 32, 20]} />
+                        <meshStandardMaterial color={hairDark} roughness={0.42} />
+                    </mesh>
+                    <mesh castShadow scale={[0.48, 0.48, 0.22]} position={[0, -0.02, -0.38]}>
+                        <sphereGeometry args={[1, 24, 16]} />
+                        <meshStandardMaterial color={hairDark} roughness={0.46} />
+                    </mesh>
+
+                    {[-0.38, -0.26, -0.12, 0.02, 0.16, 0.29, 0.4].map((x, i) => (
+                        <HairLock
+                            key={i}
+                            color={hairDark}
+                            radius={0.065 - i * 0.002}
+                            points={[
+                                [x, 0.43 - (i % 2) * 0.025, 0.29],
+                                [x * 1.08, 0.33, 0.43],
+                                [x * 1.18, 0.12, 0.46],
+                                [x * 1.08, -0.06 + (i % 3) * 0.03, 0.39],
+                            ]}
+                        />
+                    ))}
+                    {[-0.46, -0.38, 0.38, 0.46].map((x, i) => (
+                        <HairLock
+                            key={x}
+                            color={hairDark}
+                            radius={0.09}
+                            points={[
+                                [x, 0.05, -0.02],
+                                [x * 1.05, -0.18 - (i % 2) * 0.04, -0.02],
+                                [x * 1.12, -0.5 - (i % 2) * 0.08, 0.04],
+                                [x * 1.08, -0.68 - (i % 2) * 0.1, 0.12],
+                            ]}
+                        />
+                    ))}
+
+                    <SoftEye refName={leftEye} position={[-0.205, 0.018, 0.405]} iris="#84677f" />
+                    <SoftEye refName={rightEye} position={[0.205, 0.018, 0.405]} iris="#84677f" />
+
+                    {[-0.32, 0.32].map((x, i) => (
+                        <mesh key={i} position={[x, -0.18, 0.39]} scale={[0.09, 0.048, 0.018]}>
+                            <sphereGeometry args={[1, 16, 10]} />
+                            <meshStandardMaterial color="#f09aa3" transparent opacity={0.58} roughness={0.6} />
+                        </mesh>
+                    ))}
+                    <mesh position={[0, -0.14, 0.43]} scale={[0.038, 0.028, 0.022]}>
+                        <sphereGeometry args={[1, 14, 10]} />
+                        <meshStandardMaterial color="#d99b82" roughness={0.5} />
+                    </mesh>
+                    <mesh position={[0, -0.28, 0.418]} rotation={[0.05, 0, 0]} scale={[0.105, 0.045, 0.018]}>
+                        <torusGeometry args={[1, 0.035, 8, 20, Math.PI]} />
+                        <meshStandardMaterial color="#a85b70" roughness={0.48} />
+                    </mesh>
+
+                    {girl && (
+                        <group position={[0.36, 0.36, 0.25]}>
+                            <mesh scale={[0.13, 0.11, 0.075]}>
+                                <torusGeometry args={[1, 0.18, 10, 24]} />
+                                <meshStandardMaterial color="#ff86ad" roughness={0.42} />
+                            </mesh>
+                            <mesh position={[0.08, -0.02, 0.04]} scale={[0.11, 0.09, 0.055]}>
+                                <sphereGeometry args={[1, 18, 12]} />
+                                <meshStandardMaterial color="#ffc1d3" roughness={0.45} />
+                            </mesh>
+                        </group>
+                    )}
+                </group>
+            </group>
+        </group>
+    );
+}
+
+export function Companion({ state, cinematic = false }) {
+    const root = useRef(),
         body = useRef(),
         head = useRef(),
         leftEye = useRef(),
-        rightEye = useRef();
-    useFrame(({ clock }, dt) => {
-        const t = clock.elapsedTime,
-            s = state?.current,
-            v = s?.speed || 0,
-            w = v ? Math.sin(t * (v > 5 ? 13 : 8)) * (v > 5 ? 0.78 : 0.48) : 0,
-            act = s && performance.now() < s.act,
-            hi = wave && (t % 10 < 2 || (s && performance.now() < s.happy));
-        legs.forEach(
-            (l, i) =>
-                (l.current.rotation.x = s?.sit
-                    ? -1.48
-                    : i
-                      ? THREE.MathUtils.lerp(l.current.rotation.x, w, 0.15)
-                      : THREE.MathUtils.lerp(l.current.rotation.x, -w, 0.15)),
-        );
-        arms.forEach((a, i) => {
-            if (!a.current) return;
-            const hug = s?.hug;
-            const idle = Math.sin(t * 0.9 + i * 0.7) * 0.025;
-            if (hug && hug.progress < 4) {
-                const open = THREE.MathUtils.smoothstep(hug.progress, 0.6, 1.2);
-                const wrap = THREE.MathUtils.smoothstep(hug.progress, 1.2, 2);
-                const release = THREE.MathUtils.smoothstep(hug.progress, 3.2, 4);
-                const squeeze = hug.progress >= 2 && hug.progress <= 3.2 ? Math.sin(t * 8) * 0.025 : 0;
-                a.current.rotation.x = THREE.MathUtils.lerp(-0.2 * open + 0.2, -1.05 * wrap - squeeze, wrap);
-                a.current.rotation.z = THREE.MathUtils.lerp(
-                    (i ? 1 : -1) * 0.18,
-                    (i ? 1 : -1) * (1.05 - wrap * 0.18),
-                    open * (1 - release),
-                );
-                a.current.rotation.y = (i ? 1 : -1) * wrap * 0.18;
-                if (forearms[i]?.current) {
-                    forearms[i].current.rotation.x = THREE.MathUtils.lerp(-0.05, -1.45 * wrap, open);
-                    forearms[i].current.rotation.z = (i ? 1 : -1) * wrap * 0.12;
-                }
-            } else {
-                a.current.rotation.x = act ? -1.15 : i ? -w * 0.9 : w * 0.9 + idle;
-                a.current.rotation.z = (i ? 1 : -1) * (0.18 + (hi && i ? 1.85 + Math.sin(t * 10) * 0.32 : 0));
-                a.current.rotation.y = Math.sin(t * 0.75 + i) * 0.05;
-                if (forearms[i]?.current)
-                    forearms[i].current.rotation.x = THREE.MathUtils.lerp(forearms[i].current.rotation.x, 0, 0.15);
-            }
-        });
-        body.current.position.y = Math.sin(t * 2.1) * 0.018 + (cinematic ? Math.sin(t * 1.4) * 0.012 : 0);
-        body.current.scale.y = 1 + Math.sin(t * 1.8) * 0.008;
-        body.current.rotation.z = Math.sin(t * 0.65) * 0.012;
+        rightEye = useRef(),
+        leftArm = useRef(),
+        rightArm = useRef(),
+        leftLeg = useRef(),
+        rightLeg = useRef();
+
+    useFrame(({ clock }) => {
+        const t = clock.elapsedTime;
+        const s = state?.current;
+        const speed = s?.speed || 0;
+        const acting = s && performance.now() < s.act;
+        const stride = speed ? Math.sin(t * (speed > 5 ? 12 : 8)) * (speed > 5 ? 0.48 : 0.28) : 0;
+
+        if (body.current) {
+            body.current.position.y = Math.sin(t * 2.8) * 0.035;
+            body.current.rotation.z = Math.sin(t * 1.3) * 0.018;
+        }
         if (head.current) {
-            head.current.rotation.y = Math.sin(t * 0.32) * 0.09;
-            head.current.rotation.x = Math.sin(t * 0.43) * 0.025;
+            head.current.rotation.y = Math.sin(t * 0.55) * 0.11 + Math.sin(t * 0.17) * 0.04;
+            head.current.rotation.x = Math.sin(t * 0.68) * 0.025;
+            head.current.rotation.z = Math.sin(t * 0.43) * 0.018;
         }
-        if (leftEye.current && rightEye.current) {
-            const hug = s?.hug;
-            const eyesClosed = hug && hug.progress >= 2 && hug.progress <= 3.2;
-            const blink = eyesClosed ? 0.08 : (t * 0.17) % 5 > 4.82 ? 0.08 : 1;
-            leftEye.current.scale.y = THREE.MathUtils.lerp(leftEye.current.scale.y, blink, 0.25);
-            rightEye.current.scale.y = THREE.MathUtils.lerp(rightEye.current.scale.y, blink, 0.25);
-        }
-        cheeks.forEach(cheek => {
-            if (!cheek.current) return;
-            const hug = s?.hug;
-            const blush = hug && hug.progress >= 2 && hug.progress <= 3.2;
-            const target = blush ? 1.45 : 1;
-            cheek.current.scale.setScalar(THREE.MathUtils.lerp(cheek.current.scale.x, target, 0.12));
+        if (leftLeg.current)
+            leftLeg.current.rotation.x = THREE.MathUtils.lerp(leftLeg.current.rotation.x, -stride, 0.18);
+        if (rightLeg.current)
+            rightLeg.current.rotation.x = THREE.MathUtils.lerp(rightLeg.current.rotation.x, stride, 0.18);
+        if (leftArm.current)
+            leftArm.current.rotation.z = THREE.MathUtils.lerp(
+                leftArm.current.rotation.z,
+                acting ? 1.15 : stride * 0.55 - 0.12,
+                0.16,
+            );
+        if (rightArm.current)
+            rightArm.current.rotation.z = THREE.MathUtils.lerp(
+                rightArm.current.rotation.z,
+                acting ? -1.15 : -stride * 0.55 + 0.12,
+                0.16,
+            );
+
+        const blinkCycle = t % 5.1;
+        const blink = blinkCycle > 4.9 && blinkCycle < 5.04 ? 0.09 : 1;
+        [leftEye, rightEye].forEach(ref => {
+            if (ref.current) ref.current.scale.y = THREE.MathUtils.lerp(ref.current.scale.y, blink, 0.38);
         });
+        if (root.current) root.current.rotation.y = Math.sin(t * 0.42) * 0.055;
     });
-    const skin = "#f6cdb5";
+
+    const skin = "#f3c3a6";
+    const hair = "#302229";
+
     return (
-        <group ref={body}>
-            {[-0.17, 0.17].map((x, i) => (
-                <group key={x} ref={legs[i]} position={[x, 0.64, 0]}>
-                    <M g="capsule" c={pants} p={[0, -0.2, 0]} s={[0.125, 0.24, 0.13]} />
-                    <M c="#fffaf4" p={[0, -0.48, 0.12]} s={[0.17, 0.105, 0.27]} />
-                    <M c={shirt} p={[0, -0.43, 0.15]} s={[0.18, 0.07, 0.24]} />
-                    <M c="#fffaf4" p={[0, -0.535, 0.13]} s={[0.17, 0.035, 0.25]} />
-                </group>
-            ))}
-            <M g="torso" c={shirt} p={[0, 1.1, 0]} s={[1.05, 1.14, 1]} />
-            <M g="sphere" c="#fff7ed" p={[0, 1.44, 0.015]} s={[0.25, 0.09, 0.27]} />
-            <M g="sphere" c={shirt} p={[0, 1.49, 0.02]} s={[0.17, 0.08, 0.2]} />
-            {girl && <M g="skirt" c={shirt} p={[0, 0.82, 0]} />}
-            {[-0.1, 0, 0.1].map((x, i) => (
-                <M key={x} c={i === 1 ? "#fff1c7" : "#d79e83"} p={[x, 1.08 - i * 0.075, 0.293]} s={0.026} />
-            ))}
-            {[-0.35, 0.35].map((x, i) => (
-                <group key={x} ref={arms[i]} position={[x, 1.34, 0]}>
-                    <M g="capsule" c={shirt} p={[0, -0.12, 0]} s={[0.145, 0.18, 0.15]} />
-                    <M g="capsule" c={skin} p={[0, -0.36, 0]} s={[0.09, 0.16, 0.09]} />
-                    <group ref={forearms[i]} position={[0, -0.49, 0]}>
-                        <M g="capsule" c={skin} p={[0, -0.13, 0]} s={[0.082, 0.15, 0.082]} />
-                        <M g="sphere" c={skin} p={[0, -0.29, 0.015]} s={[0.105, 0.09, 0.105]} />
-                        <M c="#e9b69f" p={[0, -0.36, 0.084]} s={[0.058, 0.018, 0.012]} />
-                    </group>
-                </group>
-            ))}
-            {scarf && (
-                <>
-                    <M g="sphere" c={scarf} p={[0, 1.48, 0.015]} s={[0.31, 0.085, 0.29]} />
-                    <M g="capsule" c={scarf} p={[-0.12, 1.25, 0.285]} s={[0.06, 0.17, 0.04]} r={[0, 0, -0.12]} />
-                    <M g="capsule" c={scarf} p={[0.06, 1.24, 0.29]} s={[0.06, 0.14, 0.04]} r={[0, 0, 0.12]} />
-                </>
-            )}
-            <group ref={head} position={[0, 1.93, 0]} scale={[0.84, 0.87, 0.88]}>
-                <M g="head" c={skin} />
-                <M g="sphere" c={hair} p={[0, 0.29, 0.1]} s={[0.48, 0.4, 0.44]} />
-                <M g="sphere" c={hair} p={[0, 0.02, -0.34]} s={[0.39, 0.38, 0.2]} />
-                {[-0.34, -0.19, -0.04, 0.12, 0.28, 0.4].map((x, i) => (
-                    <M
-                        key={x}
-                        g="lock"
-                        c={hair}
-                        p={[x, 0.23 + (i % 2) * 0.045, 0.47 - Math.abs(x) * 0.12]}
-                        r={[0.25, 0, -x * 0.62]}
-                        s={[0.12, 0.32 + (i % 3) * 0.035, 0.1]}
-                    />
-                ))}
-                {[-0.41, -0.34, 0.34, 0.41].map((x, i) => (
-                    <M
-                        key={x}
-                        g="lock"
-                        c={hair}
-                        p={[x, -0.2, -0.015]}
-                        r={[0.12, 0, i < 2 ? 0.12 : -0.12]}
-                        s={[0.14, girl ? 0.49 : 0.35, 0.145]}
-                    />
-                ))}
-                {[-0.51, 0.51].map(x => (
-                    <M key={x} g="sphere" c={skin} p={[x, -0.06, -0.005]} s={[0.11, 0.14, 0.09]} />
-                ))}
+        <group ref={root}>
+            <group ref={body}>
+                {/* legs and shorts */}
                 {[-0.19, 0.19].map((x, i) => (
-                    <group key={x} ref={i ? rightEye : leftEye} position={[x, 0.035, 0.55]}>
-                        <M g="sphere" c="#fffaf5" s={[0.105, 0.13, 0.065]} />
-                        <M g="sphere" c="#906071" p={[0, -0.005, 0.047]} s={[0.071, 0.092, 0.032]} />
-                        <M g="sphere" c="#302538" p={[0.003, -0.012, 0.071]} s={[0.041, 0.061, 0.018]} />
-                        <M g="sphere" c="#ffffff" p={[-0.022, 0.03, 0.086]} s={0.019} />
-                        <M g="sphere" c="#f4c8d6" p={[0.023, -0.041, 0.082]} s={0.009} />
-                        <M
-                            g="capsule"
-                            c={hair}
-                            p={[0, 0.155, 0.006]}
-                            s={[0.07, 0.018, 0.018]}
-                            r={[0, 0, i ? -0.08 : 0.08]}
-                        />
+                    <group key={x} ref={i ? rightLeg : leftLeg} position={[x, 0.48, 0]}>
+                        <mesh castShadow position={[0, -0.16, 0]} scale={[0.13, 0.23, 0.14]}>
+                            <capsuleGeometry args={[1, 1, 7, 12]} />
+                            <meshStandardMaterial color="#6f6b75" roughness={0.75} />
+                        </mesh>
+                        <mesh castShadow position={[0, -0.42, 0.08]} scale={[0.16, 0.095, 0.23]}>
+                            <sphereGeometry args={[1, 18, 12]} />
+                            <meshPhysicalMaterial color="#fff7eb" roughness={0.32} clearcoat={0.12} />
+                        </mesh>
+                        <mesh position={[0, -0.43, 0.19]} scale={[0.12, 0.018, 0.16]}>
+                            <sphereGeometry args={[1, 14, 8]} />
+                            <meshStandardMaterial color="#b9a887" roughness={0.55} />
+                        </mesh>
+                        {[0, 1, 2].map(n => (
+                            <mesh
+                                key={n}
+                                position={[-0.055 + n * 0.055, -0.39, 0.29]}
+                                rotation={[0, 0, n === 1 ? 0.12 : -0.12]}
+                                scale={[0.025, 0.012, 0.04]}
+                            >
+                                <sphereGeometry args={[1, 8, 6]} />
+                                <meshStandardMaterial color="#fffdf7" roughness={0.35} />
+                            </mesh>
+                        ))}
                     </group>
                 ))}
-                {[-0.31, 0.31].map((x, i) => (
-                    <M key={x} ref={cheeks[i]} g="sphere" c="#f39f9c" p={[x, -0.17, 0.5]} s={[0.085, 0.043, 0.025]} />
+
+                {/* soft green shirt */}
+                <mesh castShadow position={[0, 0.92, 0]} scale={[0.38, 0.43, 0.29]}>
+                    <sphereGeometry args={[1, 28, 18]} />
+                    <meshPhysicalMaterial color="#9fc59a" roughness={0.58} clearcoat={0.06} />
+                </mesh>
+                <mesh position={[0, 0.7, 0]} scale={[0.36, 0.16, 0.27]}>
+                    <sphereGeometry args={[1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.7]} />
+                    <meshStandardMaterial color="#9fc59a" roughness={0.64} />
+                </mesh>
+                <mesh position={[0.12, 0.98, 0.26]} scale={[0.055, 0.055, 0.012]}>
+                    <torusGeometry args={[1, 0.16, 8, 16]} />
+                    <meshStandardMaterial color="#d9c888" roughness={0.38} />
+                </mesh>
+
+                {/* knitted scarf */}
+                <mesh castShadow position={[0, 1.24, 0.03]} scale={[0.38, 0.13, 0.31]}>
+                    <torusGeometry args={[1, 0.15, 12, 32]} />
+                    <meshStandardMaterial color="#c9b080" roughness={0.72} />
+                </mesh>
+                <mesh
+                    castShadow
+                    position={[-0.16, 0.98, 0.29]}
+                    rotation={[0.12, 0.05, 0.12]}
+                    scale={[0.12, 0.4, 0.055]}
+                >
+                    <boxGeometry args={[1, 1, 1]} />
+                    <meshStandardMaterial color="#a89570" roughness={0.78} />
+                </mesh>
+                {[-0.16, -0.06, 0.04].map((x, i) => (
+                    <mesh key={i} position={[x, 0.61 - i * 0.02, 0.33]} scale={[0.018, 0.07, 0.018]}>
+                        <boxGeometry args={[1, 1, 1]} />
+                        <meshStandardMaterial color="#806d52" />
+                    </mesh>
                 ))}
-                <M g="sphere" c="#d99f86" p={[0, -0.105, 0.56]} s={[0.035, 0.027, 0.022]} />
-                <M g="mouth" c="#a94f62" p={[0, -0.235, 0.54]} />
-                {girl && (
-                    <>
-                        {[-0.53, 0.53].map(x => (
-                            <M key={x} g="sphere" c={hair} p={[x, -0.36, -0.08]} s={[0.18, 0.32, 0.19]} />
+
+                {/* arms and hands */}
+                {[-0.39, 0.39].map((x, i) => (
+                    <group
+                        key={x}
+                        ref={i ? rightArm : leftArm}
+                        position={[x, 1.1, 0]}
+                        rotation={[0, 0, (i ? -1 : 1) * 0.12]}
+                    >
+                        <mesh castShadow position={[0, -0.19, 0]} scale={[0.095, 0.22, 0.095]}>
+                            <capsuleGeometry args={[1, 1, 7, 12]} />
+                            <meshStandardMaterial color="#9fc59a" roughness={0.58} />
+                        </mesh>
+                        <mesh castShadow position={[0, -0.39, 0]} scale={[0.085, 0.12, 0.085]}>
+                            <sphereGeometry args={[1, 16, 12]} />
+                            <meshPhysicalMaterial color={skin} roughness={0.58} clearcoat={0.08} />
+                        </mesh>
+                        {[0, 1, 2].map(n => (
+                            <mesh key={n} position={[(n - 1) * 0.045, -0.5, 0.015]} scale={[0.022, 0.055, 0.022]}>
+                                <capsuleGeometry args={[1, 0.55, 4, 8]} />
+                                <meshStandardMaterial color={skin} roughness={0.62} />
+                            </mesh>
                         ))}
-                        <M g="sphere" c="#ff7ca9" p={[0.34, 0.39, 0.23]} s={[0.12, 0.11, 0.07]} />
-                        <M g="sphere" c="#ffc3d5" p={[0.34, 0.39, 0.29]} s={[0.055, 0.05, 0.02]} />
-                    </>
-                )}
+                    </group>
+                ))}
+
+                {/* oversized expressive head */}
+                <group ref={head} position={[0, 1.66, 0]}>
+                    <mesh castShadow scale={[0.54, 0.58, 0.48]}>
+                        <sphereGeometry args={[1, 32, 24]} />
+                        <meshPhysicalMaterial color={skin} roughness={0.38} clearcoat={0.16} />
+                    </mesh>
+                    {[-0.42, 0.42].map((x, i) => (
+                        <mesh key={i} position={[x, -0.03, 0.38]} scale={[0.13, 0.16, 0.045]}>
+                            <sphereGeometry args={[1, 16, 10]} />
+                            <meshPhysicalMaterial color="#fac7aa" roughness={0.42} clearcoat={0.08} />
+                        </mesh>
+                    ))}
+
+                    {/* ears */}
+                    {[-0.47, 0.47].map((x, i) => (
+                        <mesh key={i} position={[x, -0.02, 0]} scale={[0.105, 0.13, 0.055]}>
+                            <sphereGeometry args={[1, 16, 10]} />
+                            <meshStandardMaterial color={skin} roughness={0.52} />
+                        </mesh>
+                    ))}
+
+                    {/* tousled dark hair cap */}
+                    <mesh castShadow position={[0, 0.27, -0.04]} scale={[0.54, 0.43, 0.49]}>
+                        <sphereGeometry args={[1, 32, 20]} />
+                        <meshStandardMaterial color={hair} roughness={0.38} />
+                    </mesh>
+                    {[
+                        [-0.35, 0.34, 0.28, -0.7],
+                        [-0.2, 0.42, 0.35, -0.36],
+                        [-0.05, 0.44, 0.39, -0.05],
+                        [0.12, 0.42, 0.37, 0.28],
+                        [0.29, 0.36, 0.31, 0.58],
+                    ].map(([x, y, z, rz], i) => (
+                        <mesh
+                            key={i}
+                            castShadow
+                            position={[x, y - 0.02, z]}
+                            rotation={[0.2, 0, rz]}
+                            scale={[0.13, 0.25 - i * 0.012, 0.12]}
+                        >
+                            <sphereGeometry args={[1, 16, 10]} />
+                            <meshStandardMaterial color={i % 2 ? "#3a2932" : hair} roughness={0.38} />
+                        </mesh>
+                    ))}
+                    {[-0.43, 0.43].map((x, i) => (
+                        <HairLock
+                            key={i}
+                            color={hair}
+                            radius={0.095}
+                            points={[
+                                [x, 0.25, 0.05],
+                                [x * 1.04, -0.05, 0.22],
+                                [x * 1.08, -0.31, 0.26],
+                                [x * 1.02, -0.43, 0.2],
+                            ]}
+                        />
+                    ))}
+
+                    {/* bangs */}
+                    {[-0.34, -0.17, 0, 0.17, 0.34].map((x, i) => (
+                        <HairLock
+                            key={i}
+                            color={i % 2 ? "#35252d" : hair}
+                            radius={0.07}
+                            points={[
+                                [x, 0.4, 0.31],
+                                [x + (i - 2) * 0.025, 0.22, 0.43],
+                                [x + (i - 2) * 0.038, 0.02 - i * 0.012, 0.44],
+                                [x + (i - 2) * 0.03, -0.1, 0.38],
+                            ]}
+                        />
+                    ))}
+
+                    <ChibiEye refName={leftEye} position={[-0.235, 0.055, 0.43]} iris="#77543f" />
+                    <ChibiEye refName={rightEye} position={[0.235, 0.055, 0.43]} iris="#77543f" />
+                    {[-0.21, 0.21].map((x, i) => (
+                        <mesh
+                            key={i}
+                            position={[x, 0.31, 0.43]}
+                            rotation={[0, 0, (i ? -1 : 1) * 0.08]}
+                            scale={[0.105, 0.018, 0.012]}
+                        >
+                            <capsuleGeometry args={[1, 0.55, 5, 8]} />
+                            <meshStandardMaterial color="#4a332e" roughness={0.58} />
+                        </mesh>
+                    ))}
+                    <mesh position={[0, -0.145, 0.465]} scale={[0.032, 0.038, 0.018]}>
+                        <sphereGeometry args={[1, 12, 8]} />
+                        <meshPhysicalMaterial color="#dda17f" roughness={0.42} clearcoat={0.08} />
+                    </mesh>
+                    <mesh position={[0, -0.26, 0.445]} scale={[0.13, 0.055, 0.012]}>
+                        <torusGeometry args={[1, 0.018, 8, 24, Math.PI]} />
+                        <meshStandardMaterial color="#b96a75" roughness={0.42} />
+                    </mesh>
+                    {[-0.34, 0.34].map((x, i) => (
+                        <mesh key={i} position={[x, -0.12, 0.405]} scale={[0.095, 0.047, 0.012]}>
+                            <sphereGeometry args={[1, 16, 10]} />
+                            <meshStandardMaterial color="#ef9f9f" transparent opacity={0.58} />
+                        </mesh>
+                    ))}
+                </group>
+
+                {/* tiny magical spark */}
+                <mesh position={[0.38, 1.75, 0.38]} scale={[0.045, 0.08, 0.045]} rotation={[0, 0, 0.35]}>
+                    <octahedronGeometry args={[1, 0]} />
+                    <meshStandardMaterial color="#ffe58a" emissive="#ffe58a" emissiveIntensity={1.8} />
+                </mesh>
             </group>
         </group>
     );

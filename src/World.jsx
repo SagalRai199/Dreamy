@@ -5,7 +5,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { sfx } from "./audio";
 import { CATS } from "./config";
-import Person, { M, Shadow } from "./Person";
+import Person, { Companion, M, Shadow } from "./Person";
 import { FLOWERS, hill, NPCS, PLACES, QUESTS, THINGS } from "./world";
 const v = new THREE.Vector3(),
     day = new THREE.Color("#78c7f4"),
@@ -583,8 +583,8 @@ function Buddy({ player, g, line, dismiss, onSagal }) {
                 onSagal && onSagal();
             }}
         >
-            <group scale={0.65}>
-                <Person wave state={g} hair="#2a1d1b" shirt="#a9bfa0" pants="#2b2a30" scarf="#8a6f45" />
+            <group scale={0.75}>
+                <Companion state={g} />
             </group>
             <Html position={[0, 2, 0]} center zIndexRange={[5, 0]}>
                 <AnimatePresence>
