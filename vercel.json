@@ -1,6 +1,6 @@
 {
-  "framework": null,
-  "installCommand": "rm -rf node_modules && npm ci --include=dev --no-audit --no-fund --cache /tmp/vercel-npm-cache --prefer-online",
-  "buildCommand": "npm run build",
-  "outputDirectory": "dist"
+    "framework": null,
+    "installCommand": "rm -rf node_modules && npm ci --include=dev --no-audit --no-fund --cache /tmp/vercel-npm-cache --prefer-online",
+    "buildCommand": "npm run build",
+    "outputDirectory": "dist"
 }
