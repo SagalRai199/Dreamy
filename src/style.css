@@ -119,6 +119,8 @@ section {
     padding: 20px;
     border-radius: 26px;
     width: min(300px, 80vw);
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 9px;

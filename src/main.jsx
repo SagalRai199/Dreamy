@@ -11,6 +11,7 @@ import "./style.css";
 import { CHAPTERS, FLOWERS, NPCS, PLACES, QUESTS, THINGS } from "./world";
 
 const KEY = "lovelySweetHeart",
+    SAVE_FORMAT = "lovely-sweetheart-save",
     EMPTY = {
         names: {},
         found: [],
@@ -28,6 +29,50 @@ const KEY = "lovelySweetHeart",
         version: 2,
         cutscenes: [],
     };
+const normalizeImportedSave = file => {
+    if (!file || file.format !== SAVE_FORMAT || file.formatVersion !== 1) {
+        throw new Error("This is not a supported Lovely Sweetheart save file.");
+    }
+    const value = file.save;
+    const arrayFields = [
+        "found",
+        "flowers",
+        "places",
+        "things",
+        "stars",
+        "decorations",
+        "achievements",
+        "companionUnlocks",
+        "qp",
+        "cutscenes",
+    ];
+    if (
+        !value ||
+        typeof value !== "object" ||
+        Array.isArray(value) ||
+        value.version !== EMPTY.version ||
+        !value.names ||
+        typeof value.names !== "object" ||
+        Array.isArray(value.names) ||
+        !Object.values(value.names).every(name => typeof name === "string") ||
+        !arrayFields.every(field => Array.isArray(value[field])) ||
+        typeof value.muted !== "boolean" ||
+        typeof value.on !== "boolean" ||
+        !Number.isInteger(value.q) ||
+        value.q < 0 ||
+        value.q > QUESTS.length ||
+        (value.quality !== undefined && !["low", "medium", "high", "cinematic"].includes(value.quality))
+    ) {
+        throw new Error("The save file is incomplete or invalid.");
+    }
+    return {
+        ...EMPTY,
+        ...value,
+        names: { ...EMPTY.names, ...value.names },
+        achievements: [...value.achievements],
+        companionUnlocks: [...new Set([...EMPTY.companionUnlocks, ...value.companionUnlocks])],
+    };
+};
 const load = () => {
     try {
         const raw = JSON.parse(localStorage.getItem(KEY));
@@ -53,10 +98,12 @@ function App() {
         [panel, setPanel] = useState(null),
         [heart, setHeart] = useState(null),
         [text, setText] = useState(""),
-        [cutscene, setCutscene] = useState(null);
+        [cutscene, setCutscene] = useState(null),
+        [saveMessage, setSaveMessage] = useState("");
     const g = useRef({ yaw: 0, speed: 0, sit: false, act: 0, happy: 0 }),
         input = useRef({ x: 0, y: 0, keys: {} }),
         refs = useRef({}),
+        saveFileInput = useRef(null),
         drag = useRef(null),
         stick = useRef(null),
         last = useRef(""),
@@ -64,6 +111,35 @@ function App() {
         nearRef = useRef(),
         actRef = useRef();
     const [knob, setKnob] = useState([0, 0]);
+    const downloadSave = () => {
+        const content = JSON.stringify({ format: SAVE_FORMAT, formatVersion: 1, save }, null, 2);
+        const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "lovely-sweetheart-save.json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setSaveMessage("Save file downloaded. Move it to your other device to continue.");
+    };
+    const importSave = async event => {
+        const file = event.currentTarget.files?.[0];
+        event.currentTarget.value = "";
+        if (!file) return;
+        if (file.size > 1_000_000) {
+            setSaveMessage("That file is too large to be a game save.");
+            return;
+        }
+        let imported;
+        try {
+            imported = normalizeImportedSave(JSON.parse(await file.text()));
+        } catch (error) {
+            setSaveMessage(error instanceof Error ? error.message : "Could not read that save file.");
+            return;
+        }
+        if (!window.confirm("Loading this file will replace the progress saved on this device. Continue?")) return;
+        set(imported);
+        setSaveMessage("Save loaded. Your progress will continue saving on this device.");
+    };
     useEffect(() => {
         try {
             localStorage.setItem(KEY, JSON.stringify(save));
@@ -591,6 +667,20 @@ function App() {
                         )}
                         {panel === "settings" && (
                             <>
+                                <h2>Save game</h2>
+                                <p>Move your progress between devices with a save file.</p>
+                                <button className="main" onClick={downloadSave}>
+                                    Download save file
+                                </button>
+                                <button onClick={() => saveFileInput.current?.click()}>Load save file</button>
+                                <input
+                                    ref={saveFileInput}
+                                    type="file"
+                                    accept=".json,application/json"
+                                    hidden
+                                    onChange={importSave}
+                                />
+                                {saveMessage && <p role="status">{saveMessage}</p>}
                                 <h2>Achievements</h2>
                                 {[
                                     ["First Friend", save.achievements.includes("First Friend")],
