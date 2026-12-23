@@ -330,34 +330,65 @@ function RiverAndBridge() {
 }
 
 function ForestDetails() {
-    const refs = useRef([]);
+    const ref = useRef();
+    const grass = useMemo(
+        () =>
+            Array.from({ length: 180 }, (_, i) => {
+                const x = Math.sin(i * 58.2) * 48,
+                    z = Math.cos(i * 31.7) * 48;
+                return [x, hill(x, z), z, i % 3];
+            }).flatMap(([x, y, z, variant], i) =>
+                [-0.08, 0, 0.08].map((dx, j) => ({
+                    x,
+                    y,
+                    z,
+                    i,
+                    dx,
+                    j,
+                    color: variant ? "#72b66f" : "#91c779",
+                })),
+            ),
+        [],
+    );
+    const geometry = useMemo(() => new THREE.ConeGeometry(1, 1, 16), []);
+    const transforms = useMemo(() => [new THREE.Object3D(), new THREE.Object3D()], []);
     useFrame(({ clock }) => {
-        refs.current.forEach((r, i) => {
-            if (r) r.rotation.z = Math.sin(clock.elapsedTime * 0.7 + i * 0.8) * 0.025;
+        if (!ref.current) return;
+        const [plant, blade] = transforms;
+        grass.forEach(({ x, y, z, i, dx, j }, index) => {
+            plant.position.set(x, y, z);
+            plant.rotation.z = Math.sin(clock.elapsedTime * 0.7 + i * 0.8) * 0.025;
+            plant.updateMatrix();
+            blade.position.set(dx, 0.28, 0);
+            blade.rotation.set(0, dx * 3, 0.18 - dx * 2);
+            blade.scale.set(0.09, 0.55 - j * 0.05, 0.09);
+            blade.updateMatrix();
+            blade.matrix.premultiply(plant.matrix);
+            ref.current.setMatrixAt(index, blade.matrix);
         });
+        ref.current.instanceMatrix.needsUpdate = true;
     });
-    const grass = Array.from({ length: 180 }, (_, i) => {
-        const x = Math.sin(i * 58.2) * 48,
-            z = Math.cos(i * 31.7) * 48;
-        return [x, hill(x, z), z, i % 3];
-    });
+    useLayoutEffect(() => {
+        if (!ref.current) return;
+        grass.forEach(({ color }, index) => ref.current.setColorAt(index, new THREE.Color(color)));
+        ref.current.instanceColor.needsUpdate = true;
+    }, [grass]);
     return (
-        <group>
-            {grass.map(([x, y, z, v], i) => (
-                <group ref={e => (refs.current[i] = e)} key={i} position={[x, y, z]}>
-                    {[-0.08, 0, 0.08].map((dx, j) => (
-                        <M
-                            key={j}
-                            g="cone"
-                            c={v ? "#72b66f" : "#91c779"}
-                            p={[dx, 0.28, 0]}
-                            s={[0.09, 0.55 - j * 0.05, 0.09]}
-                            r={[0, dx * 3, 0.18 - dx * 2]}
-                        />
-                    ))}
-                </group>
-            ))}
-        </group>
+        <instancedMesh
+            ref={ref}
+            args={[geometry, undefined, grass.length]}
+            castShadow
+            receiveShadow
+            frustumCulled={false}
+        >
+            <meshStandardMaterial
+                color="#fff"
+                roughness={0.72}
+                metalness={0.02}
+                emissive="#000"
+                emissiveIntensity={0.05}
+            />
+        </instancedMesh>
     );
 }
 
@@ -854,16 +885,19 @@ export default function World({
         scene.background.copy(day).lerp(dusk, night);
         scene.fog.color.copy(scene.background);
         sun.current.intensity = 1.6 - night;
-        const near = [];
+        let near = null;
+        const consider = candidate => {
+            if (!near || candidate.d < near.d) near = candidate;
+        };
         NPCS.forEach((q, n) => {
             const d = Math.hypot(p.x - q.p[0], p.z - q.p[1]);
-            if (d < 3) near.push({ id: "n" + n, npc: n, label: "Talk to " + q.name, d: d - 1 });
+            if (d < 3) consider({ id: "n" + n, npc: n, label: "Talk to " + q.name, d: d - 1 });
         });
         if (save.on && quest.items)
             quest.items.forEach(([a, b], n) => {
                 const d = Math.hypot(p.x - a, p.z - b);
                 if (d < 2.5 && !got.includes(n))
-                    near.push({
+                    consider({
                         id: "i" + n,
                         item: n,
                         label: quest.kind === "duck" ? "Rescue duckling" : "Collect stardust",
@@ -872,18 +906,20 @@ export default function World({
             });
         for (const c of CATS) {
             const q = refs.current[c.id];
-            if (q && q.distanceTo(p) < 2.6) near.push({ id: c.id, cat: true, d: q.distanceTo(p) });
+            if (q) {
+                const d = q.distanceTo(p);
+                if (d < 2.6) consider({ id: c.id, cat: true, d });
+            }
         }
         for (const t of THINGS) {
             const d = Math.hypot(p.x - t.p[0], p.z - t.p[1]);
-            if (d < 3) near.push({ ...t, d });
+            if (d < 3) consider({ ...t, d });
         }
         FLOWERS.forEach(([fx, fz], n) => {
             const d = Math.hypot(p.x - fx, p.z - fz);
-            if (d < 1.6 && !save.flowers.includes(n))
-                near.push({ id: "f" + n, flower: n, label: "Pick the flower", d });
+            if (d < 1.6 && !save.flowers.includes(n)) consider({ id: "f" + n, flower: n, label: "Pick the flower", d });
         });
-        onNear(near.sort((a, b) => a.d - b.d)[0] || null);
+        onNear(near);
         const place = PLACES.find(([, a, b]) => Math.hypot(p.x - a, p.z - b) < 8);
         if (place) onPlace(place[0]);
     });
