@@ -8,8 +8,69 @@ const G = {
     box: new THREE.BoxGeometry(1, 1, 1),
     cone: new THREE.ConeGeometry(1, 1, 16),
     cyl: new THREE.CylinderGeometry(1, 1, 1, 12),
-    smile: new THREE.TorusGeometry(1, 0.18, 8, 18, Math.PI),
     ring: new THREE.TorusGeometry(1, 0.34, 8, 24),
+    capsule: new THREE.CapsuleGeometry(1, 1, 5, 12),
+    head: new THREE.LatheGeometry(
+        [
+            [0.015, -0.51],
+            [0.18, -0.49],
+            [0.31, -0.39],
+            [0.4, -0.22],
+            [0.445, 0.02],
+            [0.42, 0.25],
+            [0.32, 0.43],
+            [0.14, 0.51],
+            [0, 0.52],
+        ].map(([x, y]) => new THREE.Vector2(x, y)),
+        32,
+    ),
+    torso: new THREE.LatheGeometry(
+        [
+            [0.17, -0.43],
+            [0.25, -0.34],
+            [0.29, -0.12],
+            [0.32, 0.2],
+            [0.25, 0.4],
+            [0.16, 0.43],
+            [0, 0.43],
+        ].map(([x, y]) => new THREE.Vector2(x, y)),
+        24,
+    ),
+    skirt: new THREE.LatheGeometry(
+        [
+            [0.25, -0.19],
+            [0.4, -0.14],
+            [0.37, 0.12],
+            [0.27, 0.2],
+            [0, 0.2],
+        ].map(([x, y]) => new THREE.Vector2(x, y)),
+        24,
+    ),
+    lock: new THREE.LatheGeometry(
+        [
+            [0, -0.5],
+            [0.06, -0.42],
+            [0.13, -0.18],
+            [0.16, 0.12],
+            [0.12, 0.36],
+            [0.045, 0.49],
+            [0, 0.5],
+        ].map(([x, y]) => new THREE.Vector2(x, y)),
+        16,
+    ),
+    mouth: new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-0.075, 0.025, 0),
+            new THREE.Vector3(-0.04, -0.012, 0),
+            new THREE.Vector3(0, -0.022, 0),
+            new THREE.Vector3(0.04, -0.012, 0),
+            new THREE.Vector3(0.075, 0.025, 0),
+        ]),
+        16,
+        0.012,
+        6,
+        false,
+    ),
 };
 const mats = {};
 const mat = (c, glow) =>
@@ -92,6 +153,7 @@ export default function Person({ hair, shirt, pants, scarf, girl, state, wave, c
             }
         });
         body.current.position.y = Math.sin(t * 2.1) * 0.018 + (cinematic ? Math.sin(t * 1.4) * 0.012 : 0);
+        body.current.scale.y = 1 + Math.sin(t * 1.8) * 0.008;
         body.current.rotation.z = Math.sin(t * 0.65) * 0.012;
         if (head.current) {
             head.current.rotation.y = Math.sin(t * 0.32) * 0.09;
@@ -112,106 +174,97 @@ export default function Person({ hair, shirt, pants, scarf, girl, state, wave, c
             cheek.current.scale.setScalar(THREE.MathUtils.lerp(cheek.current.scale.x, target, 0.12));
         });
     });
-    const skin = "#ffd7bf";
+    const skin = "#f6cdb5";
     return (
         <group ref={body}>
             {[-0.17, 0.17].map((x, i) => (
-                <group key={x} ref={legs[i]} position={[x, 0.58, 0]}>
-                    <M g="cyl" c={pants} p={[0, -0.28, 0]} s={[0.14, 0.5, 0.14]} />
-                    <M c="#f7a9bf" p={[0, -0.56, 0.09]} s={[0.18, 0.09, 0.28]} />
-                    <M c="#fff0ec" p={[0, -0.53, 0.25]} s={[0.12, 0.04, 0.12]} />
+                <group key={x} ref={legs[i]} position={[x, 0.64, 0]}>
+                    <M g="capsule" c={pants} p={[0, -0.2, 0]} s={[0.125, 0.24, 0.13]} />
+                    <M c="#fffaf4" p={[0, -0.48, 0.12]} s={[0.17, 0.105, 0.27]} />
+                    <M c={shirt} p={[0, -0.43, 0.15]} s={[0.18, 0.07, 0.24]} />
+                    <M c="#fffaf4" p={[0, -0.535, 0.13]} s={[0.17, 0.035, 0.25]} />
                 </group>
             ))}
-            {girl ? (
-                <M g="cone" c={shirt} p={[0, 1, 0]} s={[0.56, 0.98, 0.54]} />
-            ) : (
-                <>
-                    <M c={shirt} p={[0, 0.98, 0]} s={[0.38, 0.46, 0.31]} />
-                    <M c={pants} p={[0, 0.67, 0]} s={[0.34, 0.21, 0.28]} />
-                </>
-            )}
-            {girl && (
-                <>
-                    <M g="ring" c="#fff1a8" p={[0, 1.32, 0.02]} r={[1.45, 0, 0]} s={0.18} />
-                    <M c="#ffd8e7" p={[0, 0.74, 0.51]} s={[0.22, 0.08, 0.03]} />
-                </>
-            )}
-            {[-0.36, 0.36].map((x, i) => (
-                <group key={x} ref={arms[i]} position={[x, 1.22, 0]}>
-                    <M c={shirt} p={[0, -0.09, 0]} s={[0.15, 0.18, 0.15]} />
-                    <M g="cyl" c={skin} p={[0, -0.31, 0]} s={[0.082, 0.38, 0.082]} />
-                    <group ref={forearms[i]} position={[0, -0.52, 0]}>
-                        <M g="cyl" c={skin} p={[0, -0.18, 0]} s={[0.075, 0.34, 0.075]} />
-                        <M c={skin} p={[0, -0.36, 0]} s={[0.12, 0.11, 0.11]} />
-                        {[-0.035, 0.035].map((dx, j) => (
-                            <M key={j} g="cyl" c={skin} p={[dx, -0.42, 0.04]} s={[0.018, 0.09, 0.018]} />
-                        ))}
+            <M g="torso" c={shirt} p={[0, 1.1, 0]} s={[1.05, 1.14, 1]} />
+            <M g="sphere" c="#fff7ed" p={[0, 1.44, 0.015]} s={[0.25, 0.09, 0.27]} />
+            <M g="sphere" c={shirt} p={[0, 1.49, 0.02]} s={[0.17, 0.08, 0.2]} />
+            {girl && <M g="skirt" c={shirt} p={[0, 0.82, 0]} />}
+            {[-0.1, 0, 0.1].map((x, i) => (
+                <M key={x} c={i === 1 ? "#fff1c7" : "#d79e83"} p={[x, 1.08 - i * 0.075, 0.293]} s={0.026} />
+            ))}
+            {[-0.35, 0.35].map((x, i) => (
+                <group key={x} ref={arms[i]} position={[x, 1.34, 0]}>
+                    <M g="capsule" c={shirt} p={[0, -0.12, 0]} s={[0.145, 0.18, 0.15]} />
+                    <M g="capsule" c={skin} p={[0, -0.36, 0]} s={[0.09, 0.16, 0.09]} />
+                    <group ref={forearms[i]} position={[0, -0.49, 0]}>
+                        <M g="capsule" c={skin} p={[0, -0.13, 0]} s={[0.082, 0.15, 0.082]} />
+                        <M g="sphere" c={skin} p={[0, -0.29, 0.015]} s={[0.105, 0.09, 0.105]} />
+                        <M c="#e9b69f" p={[0, -0.36, 0.084]} s={[0.058, 0.018, 0.012]} />
                     </group>
                 </group>
             ))}
             {scarf && (
                 <>
-                    <M g="ring" c={scarf} p={[0, 1.34, 0.02]} r={[1.45, 0, 0]} s={0.24} />
-                    {[-0.15, 0.15].map(x => (
-                        <M key={x} g="box" c={scarf} p={[x, 1.08, 0.3]} s={[0.13, 0.45, 0.05]} />
-                    ))}
+                    <M g="sphere" c={scarf} p={[0, 1.48, 0.015]} s={[0.31, 0.085, 0.29]} />
+                    <M g="capsule" c={scarf} p={[-0.12, 1.25, 0.285]} s={[0.06, 0.17, 0.04]} r={[0, 0, -0.12]} />
+                    <M g="capsule" c={scarf} p={[0.06, 1.24, 0.29]} s={[0.06, 0.14, 0.04]} r={[0, 0, 0.12]} />
                 </>
             )}
-            <group ref={head} position={[0, 1.85, 0]}>
-                <M c={skin} s={[0.56, 0.52, 0.5]} />
-                <M c={hair} p={[0, 0.16, -0.08]} s={[0.61, 0.51, 0.54]} />
-                {[-0.38, -0.24, -0.1, 0.05, 0.2, 0.34].map((x, i) => (
+            <group ref={head} position={[0, 1.93, 0]} scale={[0.84, 0.87, 0.88]}>
+                <M g="head" c={skin} />
+                <M g="sphere" c={hair} p={[0, 0.29, 0.1]} s={[0.48, 0.4, 0.44]} />
+                <M g="sphere" c={hair} p={[0, 0.02, -0.34]} s={[0.39, 0.38, 0.2]} />
+                {[-0.34, -0.19, -0.04, 0.12, 0.28, 0.4].map((x, i) => (
                     <M
                         key={x}
-                        g="cone"
+                        g="lock"
                         c={hair}
-                        p={[x, 0.34 - (i % 3) * 0.025, 0.39]}
-                        r={[2.68, 0, x * -0.75]}
-                        s={[0.13, 0.37 - (i % 2) * 0.04, 0.09]}
+                        p={[x, 0.23 + (i % 2) * 0.045, 0.47 - Math.abs(x) * 0.12]}
+                        r={[0.25, 0, -x * 0.62]}
+                        s={[0.12, 0.32 + (i % 3) * 0.035, 0.1]}
                     />
                 ))}
-                {[-0.46, -0.34, 0.34, 0.46].map((x, i) => (
+                {[-0.41, -0.34, 0.34, 0.41].map((x, i) => (
                     <M
                         key={x}
-                        g="cone"
+                        g="lock"
                         c={hair}
-                        p={[x, -0.28, 0.05]}
-                        r={[0.12, 0, i < 2 ? 0.14 : -0.14]}
-                        s={[0.13, 0.55, 0.14]}
+                        p={[x, -0.2, -0.015]}
+                        r={[0.12, 0, i < 2 ? 0.12 : -0.12]}
+                        s={[0.14, girl ? 0.49 : 0.35, 0.145]}
                     />
                 ))}
-                <M g="cone" c={hair} p={[0.05, 0.68, 0.02]} r={[0, 0, -0.52]} s={[0.07, 0.28, 0.08]} />
-                {[-0.54, 0.54].map(x => (
-                    <M key={x} c={skin} p={[x, -0.05, 0]} s={[0.1, 0.14, 0.09]} />
+                {[-0.51, 0.51].map(x => (
+                    <M key={x} g="sphere" c={skin} p={[x, -0.06, -0.005]} s={[0.11, 0.14, 0.09]} />
                 ))}
-                {[-0.2, 0.2].map((x, i) => (
-                    <group key={x} ref={i ? rightEye : leftEye} position={[x, -0.04, 0.48]}>
-                        <M c="#fffaf4" s={[0.095, 0.112, 0.038]} />
-                        <M c="#8a5d78" p={[0, -0.006, 0.036]} s={[0.068, 0.082, 0.018]} />
-                        <M c="#30233a" p={[0, -0.008, 0.052]} s={[0.035, 0.047, 0.012]} />
-                        <M c="#ffffff" glow p={[-0.018, 0.018, 0.061]} s={0.012} />
-                        <M c="#e7cfff" glow p={[0.018, -0.026, 0.058]} s={0.008} />
-                        <M g="box" c={hair} p={[0, 0.095, 0.034]} s={[0.13, 0.018, 0.018]} />
-                        {[-0.085, 0.085].map((lx, j) => (
-                            <M
-                                key={j}
-                                g="box"
-                                c={hair}
-                                p={[lx, 0.082, 0.038]}
-                                r={[0, 0, lx * 1.5]}
-                                s={[0.018, 0.045, 0.012]}
-                            />
-                        ))}
-                        <M c="#ffaaa9" ref={cheeks[i]} p={[x * 0.8, -0.14, 0.01]} s={[0.07, 0.04, 0.025]} />
+                {[-0.19, 0.19].map((x, i) => (
+                    <group key={x} ref={i ? rightEye : leftEye} position={[x, 0.035, 0.55]}>
+                        <M g="sphere" c="#fffaf5" s={[0.105, 0.13, 0.065]} />
+                        <M g="sphere" c="#906071" p={[0, -0.005, 0.047]} s={[0.071, 0.092, 0.032]} />
+                        <M g="sphere" c="#302538" p={[0.003, -0.012, 0.071]} s={[0.041, 0.061, 0.018]} />
+                        <M g="sphere" c="#ffffff" p={[-0.022, 0.03, 0.086]} s={0.019} />
+                        <M g="sphere" c="#f4c8d6" p={[0.023, -0.041, 0.082]} s={0.009} />
+                        <M
+                            g="capsule"
+                            c={hair}
+                            p={[0, 0.155, 0.006]}
+                            s={[0.07, 0.018, 0.018]}
+                            r={[0, 0, i ? -0.08 : 0.08]}
+                        />
                     </group>
                 ))}
-                <M g="smile" c="#b85068" p={[0, -0.22, 0.46]} r={[0, 0, Math.PI]} s={0.075} />
+                {[-0.31, 0.31].map((x, i) => (
+                    <M key={x} ref={cheeks[i]} g="sphere" c="#f39f9c" p={[x, -0.17, 0.5]} s={[0.085, 0.043, 0.025]} />
+                ))}
+                <M g="sphere" c="#d99f86" p={[0, -0.105, 0.56]} s={[0.035, 0.027, 0.022]} />
+                <M g="mouth" c="#a94f62" p={[0, -0.235, 0.54]} />
                 {girl && (
                     <>
-                        {[-0.58, 0.58].map(x => (
-                            <M key={x} c={hair} p={[x, -0.24, -0.14]} s={[0.21, 0.36, 0.21]} />
+                        {[-0.53, 0.53].map(x => (
+                            <M key={x} g="sphere" c={hair} p={[x, -0.36, -0.08]} s={[0.18, 0.32, 0.19]} />
                         ))}
-                        <M c="#ff6f9f" p={[0.34, 0.48, 0.22]} s={0.11} />
+                        <M g="sphere" c="#ff7ca9" p={[0.34, 0.39, 0.23]} s={[0.12, 0.11, 0.07]} />
+                        <M g="sphere" c="#ffc3d5" p={[0.34, 0.39, 0.29]} s={[0.055, 0.05, 0.02]} />
                     </>
                 )}
             </group>

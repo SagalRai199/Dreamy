@@ -3,6 +3,7 @@ import { MessageCircle, PenLine, Settings, Volume2, VolumeX } from "lucide-react
 import { Suspense, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import * as THREE from "three";
+import Person from "./Person";
 import World from "./World";
 import { sfx } from "./audio";
 import { CATS, HELLO, LINES, PHONE } from "./config";
@@ -505,6 +506,7 @@ function App() {
                         {panel.npc !== undefined && talk(panel.npc)}
                         {panel === "sagal" && (
                             <>
+                                <SagalAvatar />
                                 <h2>💗 Sagal</h2>
                                 <p>What should we do together?</p>
                                 <div className="companion-grid">
@@ -619,7 +621,24 @@ function App() {
                     </section>
                 </div>
             )}
+            <SagalAvatar />
         </main>
     );
 }
+
+function SagalAvatar() {
+    return (
+        <div className="sagal-avatar" aria-label="Sagal 3D avatar">
+            <Canvas dpr={[1, 1.5]} gl={{ alpha: true, antialias: true }} camera={{ position: [0, 1.2, 6.5], fov: 32 }}>
+                <ambientLight intensity={1.8} />
+                <directionalLight position={[3, 5, 4]} intensity={2.2} castShadow />
+                <directionalLight position={[-4, 2, 2]} intensity={0.8} />
+                <group position={[0, -0.94, 0]} rotation={[0, Math.PI + 0.08, 0]} scale={0.72}>
+                    <Person hair="#2a1d1b" shirt="#9eb88c" pants="#55515a" scarf="#8a6f45" girl cinematic />
+                </group>
+            </Canvas>
+        </div>
+    );
+}
+
 createRoot(document.getElementById("root")).render(<App />);
